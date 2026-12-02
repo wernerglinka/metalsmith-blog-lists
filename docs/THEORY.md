@@ -47,8 +47,15 @@ testable and keeps `index.js` a readable pipeline.
   from there first and falls back to the top-level property, so both flat and
   nested frontmatter work without a separate code path.
 - **`usePermalinks` path shaping.** Paths are derived to match the site's URL
-  strategy: extension stripped for permalink-style URLs, `.md`→`.html` and
-  `/index` collapsed otherwise, so `post.path` is directly usable in `href`.
+  strategy. With `usePermalinks` the extension is stripped and a trailing
+  `/index` is collapsed; without it the extension becomes `.html`. Only an
+  extension at the end of the path is touched. The path has no leading slash,
+  so templates write `href="/{{ post.path }}"`.
+- **Directory match is a prefix test.** A file is a post when its path starts
+  with `blogDirectory`. `fileExtension` plays no part in the selection; it
+  only shapes `path`. Sites run this plugin both before and after Markdown
+  conversion, so filtering on the extension would empty the lists for one of
+  the two.
 
 ## Invariants and failure modes
 
@@ -60,5 +67,10 @@ testable and keeps `index.js` a readable pipeline.
 - **Metadata is read-modify-write.** The four arrays are assigned onto the
   object returned by `metalsmith.metadata()` and written back, so the plugin
   composes with other metadata producers rather than clobbering them.
-- **Ordering is explicit.** Sorting is done by dedicated comparators; a missing
-  `featuredBlogpostOrder` sorts as if zero rather than throwing.
+- **Ordering is explicit and total.** Sorting is done by dedicated
+  comparators that never return `NaN`. A missing or non-numeric
+  `featuredBlogpostOrder` counts as 0. A post without a valid date sorts as
+  the oldest, is reported through `debug.warn`, and is left out of
+  `annualizedBlogPosts`, since it belongs to no year.
+- **Errors propagate.** The plugin body is wrapped so that any throw reaches
+  `done(error)`.

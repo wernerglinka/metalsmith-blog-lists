@@ -14,8 +14,8 @@ single-purpose helpers in `src/utils/` (config, blogProperty, sorting,
 collections).
 
 ESM-only Metalsmith plugin, published directly from `src/` (no build step),
-targeting Node.js 22+. CommonJS consumers can still `require()` it via
-Node 22's stable `require(esm)` support. It has no runtime dependencies.
+targeting Node.js 22+. CommonJS consumers on Node 22.12 or newer can still load it; the plugin
+arrives as the `default` property. It has no runtime dependencies.
 
 Licensed **ISC** (not MIT) — leave it; both are acceptable and the
 `package.json` `license` field must match the LICENSE file text.
