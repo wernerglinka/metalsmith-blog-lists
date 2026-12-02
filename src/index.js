@@ -30,81 +30,89 @@ const plugin = (options) => {
 
     debug('Starting blog-lists plugin with options: %O', options);
 
-    // Initialize arrays to collect blog posts during file processing
-    const collectedPosts = [];
-    const collectedFeatured = [];
+    try {
+      // Initialize arrays to collect blog posts during file processing
+      const collectedPosts = [];
+      const collectedFeatured = [];
 
-    // Process each file in the Metalsmith files object
-    Object.keys(files).forEach((file) => {
-      const thisFile = files[file];
+      // Process each file in the Metalsmith files object
+      Object.keys(files).forEach((file) => {
+        const thisFile = files[file];
 
-      if (isInBlogDirectory(file, options)) {
-        // Get the file path for use in links, handling both permalink and non-permalink formats
-        const filePath = getFilePath(file, options);
+        if (isInBlogDirectory(file, options)) {
+          // Get the file path for use in links, handling both permalink and non-permalink formats
+          const filePath = getFilePath(file, options);
 
-        // Check if post is featured by looking for featuredBlogpost property
-        const isFeatured = getBlogProperty(thisFile, 'featuredBlogpost', null, options.blogObject);
+          // Check if post is featured by looking for featuredBlogpost property
+          const isFeatured = getBlogProperty(thisFile, 'featuredBlogpost', null, options.blogObject);
 
-        // Create a standardized post object with essential metadata
-        const postObject = createPostObject(thisFile, filePath, options);
+          // Create a standardized post object with essential metadata
+          const postObject = createPostObject(thisFile, filePath, options);
 
-        // Add to all blog posts collection
-        collectedPosts.push(postObject);
+          if (Number.isNaN(postObject.date.getTime())) {
+            debug.warn('%s has no valid date; it is sorted as oldest and left out of annualizedBlogPosts', file);
+          }
 
-        // If post is marked as featured, add to featured posts collection
-        if (isFeatured) {
-          collectedFeatured.push(postObject);
+          // Add to all blog posts collection
+          collectedPosts.push(postObject);
+
+          // If post is marked as featured, add to featured posts collection
+          if (isFeatured) {
+            collectedFeatured.push(postObject);
+          }
         }
+      });
+
+      // Sort all blog posts by date (oldest to newest)
+      const allSortedBlogPosts = sortByDate(collectedPosts);
+
+      // Sort featured posts by their order property (low to high)
+      let featuredBlogPosts = sortByOrder(collectedFeatured);
+
+      // Apply the featured post order setting (asc or desc)
+      const sortOrder = options.featuredPostOrder;
+
+      debug('Using sort order from options: %s', sortOrder);
+      debug('Featured blog posts before final sort: %O', featuredBlogPosts);
+
+      // Apply the featured post order setting (asc or desc)
+      if (sortOrder === 'desc') {
+        // Descending order (high to low)
+        featuredBlogPosts = [...featuredBlogPosts].reverse();
       }
-    });
+      // For ascending order (asc), keep current sort (low to high = 1, 2, 3)
 
-    // Sort all blog posts by date (oldest to newest)
-    const allSortedBlogPosts = sortByDate(collectedPosts);
+      debug('Featured blog posts after sorting: %O', featuredBlogPosts);
 
-    // Sort featured posts by their order property (low to high)
-    let featuredBlogPosts = sortByOrder(collectedFeatured);
+      // Limit featured posts to the specified quantity
+      featuredBlogPosts = featuredBlogPosts.slice(0, options.featuredQuantity);
 
-    // Apply the featured post order setting (asc or desc)
-    const sortOrder = options.featuredPostOrder;
+      // Create the yearly archive list from allSortedBlogPosts
+      const uniqueYears = extractUniqueYears(allSortedBlogPosts);
+      const annualizedCollections = createAnnualizedCollections(allSortedBlogPosts, uniqueYears);
 
-    debug('Using sort order from options: %s', sortOrder);
-    debug('Featured blog posts before final sort: %O', featuredBlogPosts);
+      // Sort annualized posts by newest year first
+      const annualizedBlogPosts = sortByYear(annualizedCollections);
 
-    // Apply the featured post order setting (asc or desc)
-    if (sortOrder === 'desc') {
-      // Descending order (high to low)
-      featuredBlogPosts = [...featuredBlogPosts].reverse();
+      // Create latest blog posts array (most recent posts)
+      // Reverse a copy to get newest first, then take specified quantity
+      const latestBlogPosts = [...allSortedBlogPosts].reverse().slice(0, options.latestQuantity);
+
+      // Add all collections to metalsmith.metadata for global access in templates
+      const metadata = metalsmith.metadata();
+      metadata.latestBlogPosts = latestBlogPosts;
+      metadata.featuredBlogPosts = featuredBlogPosts;
+      metadata.allSortedBlogPosts = allSortedBlogPosts;
+      metadata.annualizedBlogPosts = annualizedBlogPosts;
+
+      // Update metadata
+      metalsmith.metadata(metadata);
+
+      // Signal completion to Metalsmith
+      done();
+    } catch (error) {
+      done(error);
     }
-    // For ascending order (asc), keep current sort (low to high = 1, 2, 3)
-
-    debug('Featured blog posts after sorting: %O', featuredBlogPosts);
-
-    // Limit featured posts to the specified quantity
-    featuredBlogPosts = featuredBlogPosts.slice(0, options.featuredQuantity);
-
-    // Create the yearly archive list from allSortedBlogPosts
-    const uniqueYears = extractUniqueYears(allSortedBlogPosts);
-    const annualizedCollections = createAnnualizedCollections(allSortedBlogPosts, uniqueYears);
-
-    // Sort annualized posts by newest year first
-    const annualizedBlogPosts = sortByYear(annualizedCollections);
-
-    // Create latest blog posts array (most recent posts)
-    // Reverse a copy to get newest first, then take specified quantity
-    const latestBlogPosts = [...allSortedBlogPosts].reverse().slice(0, options.latestQuantity);
-
-    // Add all collections to metalsmith.metadata for global access in templates
-    const metadata = metalsmith.metadata();
-    metadata.latestBlogPosts = latestBlogPosts;
-    metadata.featuredBlogPosts = featuredBlogPosts;
-    metadata.allSortedBlogPosts = allSortedBlogPosts;
-    metadata.annualizedBlogPosts = annualizedBlogPosts;
-
-    // Update metadata
-    metalsmith.metadata(metadata);
-
-    // Signal completion to Metalsmith
-    done();
   };
 
   // Return the function

@@ -8,7 +8,30 @@
  */
 
 /**
+ * Timestamp of a post for sorting. A missing or unparsable date gives NaN,
+ * which makes a comparator inconsistent, so such posts count as oldest.
+ * @param {Object} post - Blog post object with date property
+ * @returns {number} Milliseconds since the epoch, or -Infinity
+ */
+const timeOf = (post) => {
+  const time = post.date instanceof Date ? post.date.getTime() : Number.NaN;
+  return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time;
+};
+
+/**
+ * Order value of a featured post. A missing or non-numeric
+ * featuredBlogpostOrder counts as 0.
+ * @param {Object} post - Blog post object with order property
+ * @returns {number} Numeric order
+ */
+const orderOf = (post) => {
+  const order = Number(post.order);
+  return Number.isFinite(order) ? order : 0;
+};
+
+/**
  * Sort blog posts by date (oldest to newest)
+ * Posts without a valid date come first.
  * Returns a new sorted array without mutating the input
  *
  * @param {Array} posts - Array of blog post objects with date property
@@ -16,7 +39,9 @@
  */
 export const sortByDate = (posts) => {
   return [...posts].sort((a, b) => {
-    return a.date.getTime() - b.date.getTime();
+    const timeA = timeOf(a);
+    const timeB = timeOf(b);
+    return timeA === timeB ? 0 : timeA < timeB ? -1 : 1;
   });
 };
 
@@ -29,7 +54,7 @@ export const sortByDate = (posts) => {
  */
 export const sortByOrder = (posts) => {
   return [...posts].sort((a, b) => {
-    return a.order - b.order;
+    return orderOf(a) - orderOf(b);
   });
 };
 

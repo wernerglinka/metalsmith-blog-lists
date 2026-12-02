@@ -42,6 +42,10 @@ export const extractUniqueYears = (posts) => {
 
   posts.forEach((post) => {
     const d = new Date(post.date);
+    // A post without a usable date belongs to no year
+    if (Number.isNaN(d.getTime())) {
+      return;
+    }
     // Use getUTCFullYear to ensure January 1 dates are attributed to the correct year
     const postYear = d.getUTCFullYear().toString();
     years.push(postYear);
@@ -99,12 +103,9 @@ export const isInBlogDirectory = (file, options) => {
     ? options.blogDirectory.substring(2)
     : options.blogDirectory;
 
-  // Check if file is in the blog directory using multiple matching strategies
-  // This ensures compatibility with different path formats
-  return (
-    file.indexOf(`${options.blogDirectory}/`) !== -1 ||
-    file.indexOf(`${blogDirWithoutPrefix}/`) !== -1 ||
-    file.startsWith(`${options.blogDirectory}/`) ||
-    file.startsWith(`${blogDirWithoutPrefix}/`)
-  );
+  // The directory has to be the start of the path. A substring test would
+  // also match docs/blog/x.md or my-blog/x.md for the directory "blog".
+  // Metalsmith keys carry no "./" prefix; one is accepted all the same.
+  const fileWithoutPrefix = file.startsWith('./') ? file.substring(2) : file;
+  return fileWithoutPrefix.startsWith(`${blogDirWithoutPrefix}/`);
 };

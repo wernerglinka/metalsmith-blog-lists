@@ -53,9 +53,14 @@ export const getBlogProperty = (file, propertyName, fallbackName, blogObject) =>
 export const getFilePath = (file, options) => {
   let filePath;
 
+  // Only an extension at the end of the path is an extension. A plain
+  // replace() would cut the first ".md" anywhere, as in blog/my.md-notes.md.
+  const hasExtension = Boolean(options.fileExtension) && file.endsWith(options.fileExtension);
+  const withoutExtension = hasExtension ? file.slice(0, -options.fileExtension.length) : file;
+
   if (options.usePermalinks) {
     // For permalinks: remove extension (e.g., 'blog/post')
-    filePath = file.replace(options.fileExtension, '');
+    filePath = withoutExtension;
 
     // Handle index files - remove trailing '/index'
     if (filePath.endsWith('/index')) {
@@ -63,7 +68,7 @@ export const getFilePath = (file, options) => {
     }
   } else {
     // For non-permalinks: replace .md with .html
-    filePath = file.replace(options.fileExtension, '.html');
+    filePath = hasExtension ? `${withoutExtension}.html` : file;
   }
 
   return filePath;
